@@ -1,0 +1,23 @@
+body.admin { overflow: auto; height: auto; min-height: 100%; background: #1b1512; }
+.admin main { max-width: 900px; margin: 0 auto; padding: 28px 20px 0; }
+.admin header { display: flex; justify-content: space-between; align-items: center; gap: 16px; }
+.admin h1 { font-size: 48px; text-shadow: none; }
+#state { color: var(--dim); margin: 6px 0 18px; }
+.srow { --c: var(--gold); display: grid; grid-template-columns: 128px 1fr; background: #241c18; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; margin-bottom: 14px; }
+.srow.claude { --c: var(--claude); } .srow.codex { --c: var(--codex); } .srow.qwen { --c: var(--qwen); }
+.srow > img { width: 128px; height: 100%; object-fit: cover; }
+.srow .in { padding: 14px 16px; min-width: 0; }
+.srow.off > img, .srow.off .fields { opacity: .4; filter: grayscale(1); }
+.srow .switch { margin: 0 0 0 auto; color: var(--text); font-size: 15px; }
+.srow .top { display: flex; align-items: baseline; gap: 12px; margin-bottom: 10px; } .srow .name { font-size: 26px; }
+.fields { display: grid; grid-template-columns: minmax(200px, 2fr) minmax(110px, 1fr) minmax(110px, 1fr); gap: 12px; }
+.admin label { color: var(--dim); font-size: 13px; }
+.fields select, .fields input, .gap input { display: block; width: 100%; margin-top: 4px; background: #120d0b; color: var(--text); border: 1px solid var(--line); border-radius: 5px; padding: 8px; font-size: 15px; height: 38px; }
+.admin option { background: var(--ink); }
+.fields .other { grid-column: 1 / -1; }
+.try { display: flex; gap: 12px; align-items: flex-start; margin-top: 12px; } .try button { flex: none; }
+.try div { font-size: 14px; color: var(--dim); padding-top: 6px; overflow-wrap: anywhere; } .try .bad { color: var(--bad); } .try b { color: var(--text); font-weight: 600; }
+.gap { display: inline-flex; align-items: center; gap: 12px; } .gap input { width: 80px; margin: 0; }
+.bar-save { position: sticky; bottom: 0; background: #1b1512; display: flex; align-items: center; gap: 12px; padding: 14px 0; margin-top: 12px; border-top: 1px solid var(--line); flex-wrap: wrap; }
+#msg.bad { color: var(--bad); }
+@media (max-width: 640px) { .srow { grid-template-columns: 1fr; } .srow > img { display: none; } .fields { grid-template-columns: 1fr 1fr; } .fields label:first-child { grid-column: 1 / -1; } .admin h1 { font-size: 36px; } }

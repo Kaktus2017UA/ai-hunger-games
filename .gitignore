@@ -1,0 +1,16 @@
+node_modules/
+
+# Personal or generated on this PC
+settings.json
+matches/
+videos/
+.claude/
+
+# Never commit credentials
+.env
+.env.*
+auth.json
+.credentials.json
+*.pem
+*.key
+*.log

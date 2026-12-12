@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Admin - AI Hunger Games</title>
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="admin.css">
+</head>
+<body class="admin">
+<main>
+  <header><h1>Admin</h1><a class="btn" href="/">Back to the arena</a></header>
+  <p id="state" role="status">Checking models</p>
+  <form id="form" novalidate>
+    <div id="rows"></div>
+    <label class="gap">Rounds between sponsor gifts <input id="giftEvery" type="number" min="1" max="20" required></label>
+    <div class="bar-save">
+      <button class="primary" id="save" disabled>Save changes</button>
+      <button type="button" id="reset">Restore defaults</button>
+      <span id="msg" role="status"></span>
+    </div>
+  </form>
+</main>
+<script type="module" src="js/admin.js"></script>
+</body>
+</html>
