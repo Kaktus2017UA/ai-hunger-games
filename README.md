@@ -61,3 +61,7 @@ To rebuild the models: `blender -b --factory-startup -P tools/build_assets.py`
 ## Privacy
 
 The server only answers on this PC. No keys are stored in this project: Claude and Codex use the logins of their own command-line tools. Saved matches, videos and settings stay out of git.
+
+## License
+
+[MIT](LICENSE)

@@ -2,6 +2,7 @@
   "name": "ai-hunger-games",
   "version": "1.0.0",
   "private": true,
+  "license": "MIT",
   "type": "module",
   "scripts": { "start": "node server/index.js", "test": "node --test", "record": "node tools/record.mjs" },
   "dependencies": { "three": "^0.180.0" }
