@@ -301,17 +301,27 @@ for (const id of IDS) {
 }
 
 async function currentMatch() {
-  const response = await fetch(stream + '?tick=' + Math.floor(Date.now()/8000), {
-    cache:'no-store', signal:AbortSignal.timeout(12000)
-  });
-  if (!response.ok) throw new Error('Broadcast unavailable');
-  const data = await response.json();
+  const tick = Math.floor(Date.now()/15000);
+  const api = 'https://api.github.com/repos/Kaktus2017UA/ai-hunger-games/contents/current.json?ref=broadcast&tick=' + tick;
+  let data;
+  try {
+    const response = await fetch(api, {cache:'no-store', signal:AbortSignal.timeout(10000)});
+    if (!response.ok) throw new Error('Feed unavailable');
+    const file = await response.json();
+    const bytes = Uint8Array.from(atob(file.content), char => char.charCodeAt(0));
+    data = JSON.parse(new TextDecoder().decode(bytes));
+  } catch {
+    const response = await fetch(stream + '?tick=' + tick, {cache:'no-store', signal:AbortSignal.timeout(10000)});
+    if (!response.ok) throw new Error('Broadcast unavailable');
+    data = await response.json();
+  }
   if (data.status === 'live' && Date.now()-data.updated > 360000) data.status = 'stopped';
   return data;
 }
 
 let watching = false;
 async function refreshListing() {
+  if (watching) return;
   try {
     const data = await currentMatch();
     const live = data.status === 'live';
@@ -322,7 +332,7 @@ async function refreshListing() {
     $('start').textContent = 'Broadcast unavailable';
     $('start').disabled = true;
   }
-  if (!watching) setTimeout(refreshListing, 20000);
+  if (!watching) setTimeout(refreshListing, 90000);
 }
 refreshListing();
 
@@ -349,7 +359,7 @@ async function watchBroadcast() {
       return;
     }
     $('phase').textContent = 'Live · Waiting for model decisions';
-    await new Promise(resolve => setTimeout(resolve, 8000));
+    await new Promise(resolve => setTimeout(resolve, 15000));
     try {
       const update = await currentMatch();
       if (update.id !== id) {
