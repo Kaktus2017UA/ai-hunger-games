@@ -134,3 +134,10 @@ body:has(#plan:not([hidden])) #feed {display:none}
 .think {display:none}
 #feed {max-height:14vh;overflow:hidden}
 }
+.seat .name {color:var(--c)}
+.seat > div {padding:0 6px}
+@media(max-width:740px){
+.seat {height:auto;text-align:center;gap:3px}
+.seat .pick {font-size:11px;line-height:1.2}
+.seat .name {font-size:15px}
+}

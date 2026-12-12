@@ -15,8 +15,8 @@ const NAME = { claude: 'Claude', codex: 'Codex', qwen: 'Qwen' };
 const COLOR = { claude: 0xff8a5c, codex: 0x2ff0cc, qwen: 0xb08cff };
 const speed = Number(new URLSearchParams(location.search).get('speed')) || 1;
 const wait = (s) => new Promise((r) => setTimeout(r, (s * 1000) / speed));
-import { Game, cheb } from './engine.js';
-import { botPlan } from './bot.js';
+
+
 
 // ---------- scene ----------
 const renderer = new THREE.WebGLRenderer({ canvas: $('view'), antialias: true, powerPreference: 'high-performance' });
@@ -287,85 +287,81 @@ function finish(e) {
   for (let i = 0; i < 6; i++) setTimeout(() => fx.burst(h.root.position.clone().add(new THREE.Vector3(Math.random() * 6 - 3, 4 + Math.random() * 3, Math.random() * 6 - 3)), [0xffc860, COLOR[e.winner]][i % 2], 70, { speed: 6, life: 1.5, gravity: 4 }), i * 450);
   setTimeout(() => { if ($('title').hidden) $('end').hidden = false; }, 1800);
 }
-let selected = 'claude';
-function selectFighter(id) {
-  selected = id;
-  for (const button of $('seats').children) {
-    button.setAttribute('aria-pressed', String(button.dataset.id === id));
-  }
-  $('start').textContent = 'Play as ' + NAME[id];
-}
+const stream = 'https://raw.githubusercontent.com/Kaktus2017UA/ai-hunger-games/broadcast/current.json';
+const modelNames = {claude:'Claude Opus 5.5', codex:'GPT-6.2 Astra', qwen:'Qwen 3.8 27B'};
 for (const id of IDS) {
-  const button = el('button', 'seat ' + id);
-  button.dataset.id = id;
+  const seat = el('div', 'seat ' + id);
   const image = el('img');
   image.src = 'assets/img/' + id + '.jpg';
   image.alt = '';
-  button.append(image, el('span', 'name', NAME[id]));
-  button.onclick = () => selectFighter(id);
-  $('seats').append(button);
-}
-selectFighter(selected);
-
-function chooseMoves(game, player) {
-  const options = new Map([['defend', 'Defend'], ['move 12 13', 'Head to center']]);
-  for (const foe of game.tributes) {
-    if (foe === player || !foe.alive || !game.canSee(player, foe)) continue;
-    options.set('attack ' + foe.id, 'Attack ' + NAME[foe.id]);
-    options.set('flee ' + foe.id, 'Evade ' + NAME[foe.id]);
-    if (player.inv.includes('firebomb')) options.set('throw ' + foe.id, 'Firebomb ' + NAME[foe.id]);
-  }
-  const items = [...player.seenItems.values()].sort((a,b) => cheb(player,a) - cheb(player,b));
-  for (const item of items) {
-    const distance = cheb(player, item);
-    const unit = distance === 1 ? 'tile' : 'tiles';
-    options.set('loot ' + item.x + ' ' + item.y, `Get ${item.type} · ${distance} ${unit} (${item.x}, ${item.y})`);
-  }
-  if (player.inv.includes('medkit')) options.set('heal','Heal');
-  if (player.inv.some(i => ['bread','berries'].includes(i))) options.set('eat','Eat');
-  if (player.inv.includes('trap')) options.set('trap','Set trap');
-  const defaults = botPlan(game, player.id).actions;
-  const fields = defaults.map((action, index) => {
-    const field = el('select');
-    field.setAttribute('aria-label', 'Move ' + (index + 1));
-    for (const [value, label] of options) field.add(new Option(label, value));
-    if (options.has(action)) field.value = action;
-    return field;
-  });
-  $('moves').replaceChildren(...fields);
-  $('prompt').textContent = NAME[player.id] + ' · Round ' + (game.round + 1) + ' · ' + player.hp + ' HP';
-  $('round').textContent = 'Plan round ' + (game.round + 1);
-  $('phase').textContent = 'Position (' + player.x + ', ' + player.y + ') · Food ' + player.food + ' · ' + (player.inv.join(', ') || 'Empty-handed');
-  $('plan').hidden = false;
-  return new Promise(resolve => {
-    $('commit').onclick = () => {
-      $('plan').hidden = true;
-      resolve({ actions: fields.map(field => field.value), thought: 'Your moves', say: '' });
-    };
-  });
+  const info = el('div');
+  info.append(el('span','name',NAME[id]),el('div','pick',modelNames[id]));
+  seat.append(image,info);
+  $('seats').append(seat);
 }
 
-async function playGame() {
-  const seed = $('seed').value.trim();
-  const game = new Game({
-    seed: /^\d+$/.test(seed) ? Number(seed) : Math.floor(Math.random() * 1000000),
-    players: IDS.map(id => ({ id, name: NAME[id] }))
+async function currentMatch() {
+  const response = await fetch(stream + '?tick=' + Math.floor(Date.now()/8000), {
+    cache:'no-store', signal:AbortSignal.timeout(12000)
   });
-  const seats = Object.fromEntries(IDS.map(id => [id, { model: id === selected ? 'You' : 'Scripted bot' }]));
-  await openMatch({ seats, grid: game.grid.map(row => row.join('')), state: game.snapshot() });
-  const player = game.tributes.find(t => t.id === selected);
-  while (!game.over) {
-    const plans = {};
-    if (player.alive) plans[selected] = await chooseMoves(game, player);
-    for (const t of game.tributes) {
-      if (t.alive && t !== player) plans[t.id] = botPlan(game, t.id);
+  if (!response.ok) throw new Error('Broadcast unavailable');
+  const data = await response.json();
+  if (data.status === 'live' && Date.now()-data.updated > 360000) data.status = 'stopped';
+  return data;
+}
+
+let watching = false;
+async function refreshListing() {
+  try {
+    const data = await currentMatch();
+    const live = data.status === 'live';
+    $('start').disabled = data.status === 'stopped';
+    $('start').textContent = live ? 'Watch live match' : data.status === 'finished' ? 'Watch latest match' : 'Broadcast offline';
+    $('note').textContent = live ? 'Live · ' + (data.events.length - 1) + ' rounds complete' : '';
+  } catch {
+    $('start').textContent = 'Broadcast unavailable';
+    $('start').disabled = true;
+  }
+  if (!watching) setTimeout(refreshListing, 20000);
+}
+refreshListing();
+
+async function watchBroadcast() {
+  let data = await currentMatch();
+  const id = data.id;
+  const intro = data.events[0];
+  let cursor = 1;
+  if (data.status === 'live' && data.events.length > 2) {
+    cursor = data.events.length - 1;
+    intro.state = data.events[cursor-1].steps.at(-1).state;
+  }
+  await openMatch({...intro, replay:true, resume:cursor > 1});
+  $('stop').textContent = 'Exit match';
+  for (;;) {
+    while (cursor < data.events.length) {
+      const event = data.events[cursor++];
+      if (event.k === 'over') return finish(event);
+      await playRound(event);
+      last = event.steps.at(-1).state;
     }
-    const steps = game.playRound(plans);
-    await playRound({ steps, plans, round: game.round });
-    last = steps.at(-1).state;
-    if (!player.alive && !game.over) $('stop').textContent = 'Exit spectator mode';
+    if (data.status !== 'live') {
+      $('phase').textContent = 'Broadcast ended early';
+      return;
+    }
+    $('phase').textContent = 'Live · Waiting for model decisions';
+    await new Promise(resolve => setTimeout(resolve, 8000));
+    try {
+      const update = await currentMatch();
+      if (update.id !== id) {
+        $('phase').textContent = 'A new match has started. Exit to join it.';
+        return;
+      }
+      if (update.events.length >= cursor) data = update;
+    } catch {
+      $('phase').textContent = 'Reconnecting to broadcast…';
+      await new Promise(resolve => setTimeout(resolve, 4000));
+    }
   }
-  finish(game);
 }
 
 async function replay(id) {
@@ -383,12 +379,13 @@ async function replay(id) {
 }
 
 for (const id of ['start','trio','duel']) {
-  $(id).disabled = false;
+  if (id !== 'start') $(id).disabled = false;
   $(id).onclick = async () => {
     sound.wake();
     for (const button of $('title').querySelectorAll('button')) button.disabled = true;
     try {
-      if (id === 'start') await playGame();
+      watching = true;
+      if (id === 'start') await watchBroadcast();
       else await replay(id);
     } catch (error) {
       console.error(error);
@@ -417,3 +414,4 @@ function frame() {
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
+

@@ -28,11 +28,10 @@
 <main id="title">
   <div class="sheet">
     <h1>AI Hunger Games</h1>
-    <p class="lead">Choose a fighter. Plan three moves per round. Outlast two scripted rivals.</p>
+    <p class="lead">Three AI models choose their own moves. Follow the match from any angle.</p>
     <div id="seats"></div>
     <div class="row">
       <button id="start" class="primary" disabled>Loading arena…</button>
-      <label>Arena seed <input id="seed" inputmode="numeric" maxlength="9" placeholder="random"></label>
       <a href="https://github.com/Kaktus2017UA/ai-hunger-games">Source &amp; local AI setup ↗</a>
     </div>
     <div id="past">Watch recorded AI matches
@@ -42,18 +41,13 @@
     <p id="note" role="status"></p>
   </div>
 </main>
-<section id="plan" hidden>
-  <strong id="prompt"></strong>
-  <div id="moves"></div>
-  <button id="commit" class="primary">Play round</button>
-</section>
 <aside id="end" hidden>
   <img id="endPic" alt="">
   <div>
     <h2 id="endName"></h2>
     <p id="endLine"></p>
     <table id="endTable"></table>
-    <button id="again" class="primary">New match</button>
+    <button id="again" class="primary">Back to arena</button>
   </div>
 </aside>
 <script type="module"  >import('./arena.js').catch(() => {
