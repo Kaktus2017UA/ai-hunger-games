@@ -1,4 +1,4 @@
-// Turns a saved match into an MP4: node tools/record.mjs [match id] [--seconds N] [--out file.mp4]
+// Turns a saved match into an MP4: node tools/record.mjs [match id] [--tiktok] [--seconds N] [--out file.mp4]
 // The arena server must be running. The page's clock is replaced, so every frame is rendered exactly on time.
 import { spawn } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
@@ -8,14 +8,15 @@ import { fileURLToPath } from 'node:url';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const URL_ = process.env.ARENA_URL || 'http://localhost:4600/';
-const FPS = 30, W = 1920, H = 1080;
-const args = process.argv.slice(2);
+const args = process.argv.slice(2), tiktok = args.includes('--tiktok');
+if (tiktok) args.splice(args.indexOf('--tiktok'), 1);
+const FPS = 30, [W, H] = tiktok ? [1080, 1920] : [1920, 1080];
 const opt = (n) => { const i = args.indexOf(n); return i < 0 ? null : args.splice(i, 2)[1]; };
 const limit = Number(opt('--seconds')) || 900, outArg = opt('--out');
 const id = args[0] || readdirSync(join(ROOT, 'matches')).filter((f) => f.endsWith('.json')).sort().pop()?.slice(0, -5);
 if (!id) throw new Error('No saved match to record');
 mkdirSync(join(ROOT, 'videos'), { recursive: true });
-const out = outArg || join(ROOT, 'videos', id + '.mp4');
+const out = outArg || join(ROOT, 'videos', id + (tiktok ? '-tiktok' : '') + '.mp4');
 const chrome = [process.env.CHROME_EXE, 'C:/Program Files/Google/Chrome/Application/chrome.exe', 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe'].find((p) => p && existsSync(p));
 if (!chrome) throw new Error('Chrome or Edge is needed to render');
 
@@ -80,10 +81,12 @@ try {
   await cdp('Page.enable'); await cdp('Runtime.enable');
   await cdp('Emulation.setDeviceMetricsOverride', { width: W, height: H, deviceScaleFactor: 1, mobile: false });
   await cdp('Page.addScriptToEvaluateOnNewDocument', { source: `(${shim})(600)` });
-  await cdp('Page.navigate', { url: URL_ });
+  await cdp('Page.navigate', { url: URL_ + (tiktok ? '?view=tiktok' : '') });
   for (let i = 0; ; i++) { if (await js('!!window.arena && document.querySelectorAll(".seat").length === 3 && !document.getElementById("start").textContent.startsWith("Check")')) break; if (i > 120) throw new Error('The arena did not load'); await new Promise((r) => setTimeout(r, 500)); }
   // Controls mean nothing in a video.
-  await js(`document.head.insertAdjacentHTML('beforeend', '<style>#tools,#title .row,#title .switch,#title .stat,#past,#note,#again,.seat.off{display:none!important}#cards,#feed,#top,#end>div{zoom:1.3}.tag{width:360px;margin-left:-180px}.tag b{font-size:22px}.tag .mini{width:84px;height:7px}.tag .say{font-size:20px;max-width:350px}.float{font-size:36px}#title .sheet{padding-bottom:70px}</style>'); document.fonts.ready.then(() => 1)`);
+  await js(`document.head.insertAdjacentHTML('beforeend', '<style>#tools,#title .row,#title .switch,#title .stat,#past,#note,#again,.seat.off{display:none!important}${tiktok ? '#title .sheet{padding-bottom:200px}' : '#cards,#feed,#top,#end>div{zoom:1.3}.tag{width:360px;margin-left:-180px}.tag b{font-size:22px}.tag .mini{width:84px;height:7px}.tag .say{font-size:20px;max-width:350px}.float{font-size:36px}#title .sheet{padding-bottom:70px}'}</style>'); document.fonts.ready.then(() => 1)`);
+  // The title card names the models that fought this match, not today's choices.
+  await js(`fetch('/api/replay/' + ${JSON.stringify(id)}).then((r) => r.json()).then((r) => { for (const i of ['claude', 'codex', 'qwen']) { const c = document.querySelector('.seat.' + i), s = r.seats[i]; c.classList.toggle('off', !s); if (s) c.querySelector('.pick').textContent = s.type === 'bot' ? 'Scripted bot (not AI)' : s.model; } })`);
   console.log('GPU:', await js(`(() => { const g = arena.renderer.getContext(), x = g.getExtension('WEBGL_debug_renderer_info'); return x ? g.getParameter(x.UNMASKED_RENDERER_WEBGL) : 'unknown'; })()`));
 
   const ff = spawn('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'image2pipe', '-framerate', String(FPS), '-c:v', 'mjpeg', '-i', '-', '-c:v', 'libx264', '-preset', 'medium', '-crf', '23', '-maxrate', '7M', '-bufsize', '14M', '-vf', 'scale=out_color_matrix=bt709:out_range=tv,format=yuv420p', '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', silent], { stdio: ['pipe', 'inherit', 'inherit'] });

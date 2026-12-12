@@ -36,9 +36,13 @@ The fire ring starts closing in round 4, night falls every four rounds, and supp
 - Finished matches are saved in `matches/` and can be replayed from the title screen.
 - A match pauses when nobody is watching, so it does not spend your usage.
 
+## TikTok view
+
+Press **TikTok view** on the title screen or during a match for a vertical 9:16 picture, or open http://localhost:4600/?view=tiktok. The camera, text and speech bubbles are laid out for a phone, and the parts TikTok covers with its own buttons stay clear. **Wide view** switches back. Secret thoughts and sponsor gifts only show in the wide view.
+
 ## Make a video
 
-With the server running, `npm run record` turns the newest saved match into a full HD MP4 with sound in `videos/`. Add a match id from `matches/` to pick another: `npm run record -- 2026-12-11T23-55-27`. It needs Chrome or Edge, and ffmpeg. Rendering takes about four times the length of the video.
+With the server running, `npm run record` turns the newest saved match into a full HD MP4 with sound in `videos/`. Add a match id from `matches/` to pick another: `npm run record -- 2026-12-11T23-55-27`. It needs Chrome or Edge, and ffmpeg. Add `--tiktok` for a vertical 1080x1920 video. Rendering takes about four times the length of the video.
 
 ## Usage
 

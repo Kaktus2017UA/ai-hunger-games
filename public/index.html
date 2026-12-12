@@ -9,6 +9,7 @@
 <script type="importmap">{"imports":{"three":"/three/build/three.module.js","three/addons/":"/three/examples/jsm/"}}</script>
 </head>
 <body>
+<div id="stage">
 <canvas id="view"></canvas>
 <div id="labels"></div>
 
@@ -16,11 +17,6 @@
   <div id="round">Round 1</div>
   <div id="phase"></div>
 </header>
-<nav id="tools" hidden>
-  <button id="cam">Camera: Director</button>
-  <button id="mute">Sound on</button>
-  <button id="stop">End match</button>
-</nav>
 <section id="cards" hidden></section>
 <ol id="feed" hidden></ol>
 <div id="banner"></div>
@@ -33,6 +29,7 @@
     <div class="row">
       <button id="start" class="primary" disabled>Checking models</button>
       <a class="btn" href="/admin">Choose models</a>
+      <button class="btn viewmode">TikTok view</button>
       <label>Arena seed <input id="seed" inputmode="numeric" placeholder="random"></label>
     </div>
     <p id="note" role="status"></p>
@@ -49,6 +46,13 @@
     <button id="again" class="primary">New match</button>
   </div>
 </aside>
+</div>
+<nav id="tools" hidden>
+  <button id="cam">Camera: Director</button>
+  <button id="mute">Sound on</button>
+  <button class="viewmode">TikTok view</button>
+  <button id="stop">End match</button>
+</nav>
 <script type="module" src="js/main.js"></script>
 </body>
 </html>

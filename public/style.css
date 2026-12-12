@@ -57,7 +57,7 @@ h1, h2, #round, .name, #banner { font-family: var(--display); font-stretch: cond
 .tag b { font: 700 16px/1.2 var(--display); color: var(--c); text-shadow: 0 1px 4px #000, 0 0 2px #000; }
 .tag .mini { width: 62px; height: 5px; background: #000b; border-radius: 3px; overflow: hidden; margin-top: 2px; }
 .tag .mini i { display: block; height: 100%; background: var(--c); transition: width .3s; }
-.tag .say { background: #f8f1e6; color: #201812; border-radius: 10px; padding: 6px 11px; font-size: 14px; line-height: 1.3; margin-bottom: 7px; max-width: 250px; box-shadow: 0 4px 18px #0007; opacity: 0; transform: translateY(6px); transition: .25s; }
+.tag .say { background: #f8f1e6; color: #201812; border-radius: 10px; padding: 6px 11px; font-size: 14px; line-height: 1.3; margin-bottom: 7px; max-width: 250px; box-shadow: 0 4px 18px #0007; border-bottom: 4px solid var(--c); opacity: 0; transform: translateY(6px); transition: opacity .25s, transform .25s; }
 .tag .say.on { opacity: 1; transform: none; }
 .float { font: 700 26px/1 var(--display); color: #fff; text-shadow: 0 2px 5px #000, 0 0 3px #000; }
 .float span { display: block; transform: translate(-50%, 0); animation: up 1.25s ease-out forwards; white-space: nowrap; }
@@ -98,12 +98,40 @@ h1 { font-size: clamp(44px, 8vw, 92px); line-height: .95; margin: 0; text-shadow
 #end table { width: 100%; border-collapse: collapse; margin-bottom: 14px; font-variant-numeric: tabular-nums; } #end th { font-weight: 400; color: var(--dim); font-size: 13px; }
 #end td, #end th { text-align: right; padding: 3px 0; border-bottom: 1px solid var(--line); } #end td:first-child, #end th:first-child { text-align: left; }
 
-@media (max-width: 900px) {
+@media (max-width: 900px) { body:not(.tiktok) {
   #cards { width: auto; right: 16px; top: 96px; grid-template-columns: repeat(3, 1fr); gap: 6px; }
   .card .head { grid-template-columns: 1fr auto; } .card img, .thought, .gift, .inv, .model { display: none; }
   .bars { padding-bottom: 8px; } .name { font-size: 17px; } .hp { font-size: 19px; }
   #top { top: 54px; width: 100%; } #round { font-size: 24px; } #phase { margin-top: 0; }
   #feed { width: auto; left: 16px; } #end { grid-template-columns: 1fr; } #end img { display: none; }
   #banner { top: 34%; }
-}
+} }
+
+/* TikTok view: a 540x960 stage. The app covers roughly the top 60px, bottom 190px and lower right 70px, so nothing important goes there. */
+.tiktok { background: #000; }
+.tiktok #stage { position: fixed; left: 0; top: 0; width: 540px; height: 960px; transform-origin: 0 0; overflow: hidden; background: var(--ink); }
+.tiktok #top { top: 0; width: 100%; height: 300px; padding-top: 60px; background: linear-gradient(rgba(15, 10, 9, .8) 35%, transparent); }
+.tiktok #round { font-size: 32px; } .tiktok #phase { margin-top: 2px; font-size: 16px; }
+.tiktok #cards { left: 12px; right: 12px; top: 124px; width: auto; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; }
+.tiktok .card .head { grid-template: "img name hp" 42px "model model model" auto "think think think" auto / 42px 1fr auto; gap: 2px 7px; padding: 7px 7px 4px; }
+.tiktok .card .head > div { display: contents; }
+.tiktok .card img { grid-area: img; width: 42px; height: 42px; }
+.tiktok .card .name { grid-area: name; font-size: 21px; } .tiktok .card .hp { grid-area: hp; font-size: 25px; }
+.tiktok .card .model { grid-area: model; max-width: none; font-size: 13px; margin-top: 3px; } .tiktok .card .think { grid-area: think; text-align: left; font-size: 13px; }
+.tiktok .bars { padding: 0 7px 8px; } .tiktok .bar { height: 9px; } .tiktok .bar.food { height: 3px; }
+.tiktok .inv, .tiktok .thought, .tiktok .gift { display: none; }
+.tiktok #feed { left: 14px; right: 84px; bottom: 196px; width: auto; font-size: 17px; }
+.tiktok #feed li { text-align: left; padding: 3px 40px 3px 10px; background: linear-gradient(270deg, transparent, rgba(16, 12, 10, .65) 25%); }
+.tiktok #feed li:nth-last-child(n + 4) { display: none; }
+.tiktok .tag b { font-size: 20px; } .tiktok .tag .mini { width: 76px; height: 6px; }
+.tiktok .tag .say { font-size: 19px; line-height: 1.25; width: max-content; max-width: 290px; flex-shrink: 0; }
+.tiktok .tag .say::before { content: attr(data-name); display: block; font: 700 16px/1.2 var(--display); color: color-mix(in srgb, var(--c) 50%, #000); }
+.tiktok .tag b, .tiktok .tag .mini { transition: opacity .25s; } .tiktok .talking .tag b, .tiktok .talking .tag .mini { opacity: 0; }
+.tiktok #stage:has(#end:not([hidden])) #feed { display: none; }
+.tiktok .float { font-size: 34px; } .tiktok .float.crit { font-size: 46px; }
+.tiktok #banner { top: 32%; font-size: 62px; padding: 0 20px; } .tiktok #banner small { font-size: 21px; }
+.tiktok .sheet { padding: 24px 22px 40px; } .tiktok h1 { font-size: 76px; } .tiktok #seats { grid-template-columns: 1fr; gap: 8px; } .tiktok .row { gap: 10px; }
+.tiktok #end { width: 500px; bottom: 196px; grid-template-columns: 150px 1fr; } .tiktok #end > div { padding: 14px 16px; }
+.tiktok #tools { flex-direction: column; } .tiktok.tight #tools { flex-flow: row wrap; justify-content: center; top: auto; bottom: 12px; left: 0; right: 0; }
+
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01s !important; transition-duration: .01s !important; } .float span { animation-duration: 1.2s !important; } }

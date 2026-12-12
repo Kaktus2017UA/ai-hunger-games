@@ -35,14 +35,29 @@ const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(1, 1, 
 composer.addPass(new RenderPass(scene, camera));
 const bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), 0.42, 0.5, 0.9);
 composer.addPass(bloom); composer.addPass(new OutputPass());
+// TikTok view is a fixed 540x960 stage scaled to fit, so it looks the same in any window and in recordings.
+let tall = (new URLSearchParams(location.search).get('view') ?? localStorage.getItem('view')) === 'tiktok';
+const view = { w: 1, h: 1, scale: 1 };
 function resize() {
-  renderer.setSize(innerWidth, innerHeight, false); composer.setPixelRatio(renderer.getPixelRatio()); composer.setSize(innerWidth, innerHeight);
-  camera.aspect = innerWidth / innerHeight;
+  const s = $('stage').style; document.body.classList.toggle('tiktok', tall);
+  if (tall) {
+    Object.assign(view, { w: 540, h: 960, scale: Math.min(innerWidth / 540, innerHeight / 960) });
+    const side = (innerWidth - 540 * view.scale) / 2;
+    s.transform = `translate(${side}px, ${(innerHeight - 960 * view.scale) / 2}px) scale(${view.scale})`;
+    document.body.classList.toggle('tight', side < 150);
+  } else { Object.assign(view, { w: innerWidth, h: innerHeight, scale: 1 }); s.transform = ''; }
+  for (const b of document.querySelectorAll('.viewmode')) b.textContent = tall ? 'Wide view' : 'TikTok view';
+  renderer.setPixelRatio(tall ? Math.min(devicePixelRatio * view.scale, 2) : Math.min(devicePixelRatio, 1.5));
+  renderer.setSize(view.w, view.h, false); composer.setPixelRatio(renderer.getPixelRatio()); composer.setSize(view.w, view.h);
+  camera.aspect = view.w / view.h; camera.fov = tall ? 55 : 42;
   // Cards cover the left side, so centre the action in what is left.
-  if (innerWidth > 900) camera.setViewOffset(innerWidth, innerHeight, -120, 0, innerWidth, innerHeight); else camera.clearViewOffset();
+  if (!tall && innerWidth > 900) camera.setViewOffset(innerWidth, innerHeight, -120, 0, innerWidth, innerHeight);
+  // Cards and speech sit on top in the tall view, so fighters stand a little lower.
+  else if (tall) camera.setViewOffset(view.w, view.h, 0, -80, view.w, view.h); else camera.clearViewOffset();
   camera.updateProjectionMatrix();
 }
 addEventListener('resize', resize); resize();
+for (const b of document.querySelectorAll('.viewmode')) b.onclick = () => { tall = !tall; localStorage.setItem('view', tall ? 'tiktok' : 'wide'); resize(); };
 
 const models = await loadModels();
 const world = new World(scene, models);
@@ -57,6 +72,22 @@ const cam = { mode: 'Director', look: new THREE.Vector3(), dist: 34, az: 0.6, el
 function setCam(m) { cam.mode = m; $('cam').textContent = 'Camera: ' + m; }
 $('cam').onclick = () => { const l = CAMS.filter((m) => !IDS.includes(m.toLowerCase()) || cards[m.toLowerCase()]); setCam(l[(l.indexOf(cam.mode) + 1) % l.length]); };
 controls.addEventListener('start', () => setCam('Free'));
+/** A tall frame is narrow: stack far-apart fighters in depth, then back off until everyone fits across. */
+function frameTall(who, w, dt) {
+  // Anyone standing right next to the action belongs in the shot too.
+  const near = IDS.filter((i) => who.includes(i) || (who.length > 1 && heroes[i].alive && heroes[i].root.visible && heroes[i].root.position.distanceTo(w.look) < 6));
+  const pts = near.map((i) => heroes[i].root.position), talking = IDS.some((i) => tags[i].off.live); let far = 4, axis = null;
+  for (const a of pts) for (const b of pts) { const d = Math.hypot(a.x - b.x, a.z - b.z); if (d > far) { far = d; axis = Math.atan2(a.x - b.x, a.z - b.z); } }
+  if (axis !== null) {
+    // Nearest azimuth about 30 degrees off the line between them, from either end.
+    let off = Infinity;
+    for (const t of [0.55, -0.55, Math.PI + 0.55, Math.PI - 0.55]) { const d = Math.atan2(Math.sin(axis + t - cam.az), Math.cos(axis + t - cam.az)); if (Math.abs(d) < Math.abs(off)) off = d; }
+    cam.az += Math.max(-0.6, Math.min(0.6, off)) * dt;
+  }
+  let half = 0, deep = 0;
+  for (const p of pts) { const x = p.x - w.look.x, z = p.z - w.look.z; half = Math.max(half, Math.abs(x * Math.cos(cam.az) - z * Math.sin(cam.az))); deep = Math.max(deep, x * Math.sin(cam.az) + z * Math.cos(cam.az)); }
+  w.dist = Math.min(62, Math.max(11, (half + 2.7) / 0.29 + deep) * (talking ? 1.25 : 1)); w.el = 0.42 + Math.min(0.3, deep * 0.03);
+}
 let focus = null; // ids the director is watching
 function updateCamera(dt) {
   if (cam.mode === 'Free') { controls.update(); return; }
@@ -68,11 +99,18 @@ function updateCamera(dt) {
     const b = new THREE.Box3(); for (const i of who) b.expandByPoint(heroes[i].root.position);
     b.getCenter(w.look); const spread = b.getSize(new THREE.Vector3()).length();
     w.look.y += 1.3; w.dist = Math.min(46, (focus?.length || IDS.includes(one) ? 10 : 14) + spread * 1.0); w.el = 0.4 + Math.min(0.32, spread * 0.012);
-  } else { w.look.set(0, 0, 0); w.dist = 60; w.el = 0.85; }
+    if (tall) frameTall(who, w, dt);
+  } else { w.look.set(0, 0, 0); w.dist = tall ? 78 : 60; w.el = 0.85; }
   const champ = IDS.map((i) => heroes[i]).find((h) => h.mood === 'win');
-  if (champ) { w.look.y -= 1.3; w.dist = 15; w.el = 0.3; champ.yawTo = Math.atan2(camera.position.x - champ.root.position.x, camera.position.z - champ.root.position.z); }
+  if (champ) { w.look.y -= tall ? 2.4 : 1.3; w.dist = tall ? 18 : 15; w.el = 0.3; champ.yawTo = Math.atan2(camera.position.x - champ.root.position.x, camera.position.z - champ.root.position.z); }
   const k = 1 - Math.exp(-dt * 1.9);
   cam.look.lerp(w.look, k); cam.dist += (w.dist - cam.dist) * k; cam.el += (w.el - cam.el) * k; cam.az += dt * cam.spin;
+  // Swing around the cornucopia when it stands between the camera and the action.
+  const hx = -cam.look.x, hz = -4 - cam.look.z, hd = Math.hypot(hx, hz), reach = cam.dist * Math.cos(cam.el);
+  if (who.length && hd < reach) {
+    const off = Math.atan2(Math.sin(cam.az - Math.atan2(hx, hz)), Math.cos(cam.az - Math.atan2(hx, hz))), clear = Math.min(1.9, 0.5 + 4.5 / Math.max(1, hd));
+    if (Math.abs(off) < clear) cam.az += (off < 0 ? -1 : 1) * dt * 1.3 * Math.min(1, (clear - Math.abs(off)) * 2.5);
+  }
   camera.position.set(cam.look.x + Math.sin(cam.az) * Math.cos(cam.el) * cam.dist, cam.look.y + Math.sin(cam.el) * cam.dist, cam.look.z + Math.cos(cam.az) * Math.cos(cam.el) * cam.dist);
   camera.position.y = Math.max(camera.position.y, world.height(camera.position.x, camera.position.z) + 1.2);
   if (shake > 0) { shake = Math.max(0, shake - dt * 1.6); camera.position.add(new THREE.Vector3(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).multiplyScalar(shake * 0.7)); }
@@ -85,8 +123,8 @@ const tags = {};
 for (const id of IDS) {
   const t = el('div', 'tag'); t.style.setProperty('--c', `var(--${id})`);
   const say = el('div', 'say'), mini = el('div', 'mini'), bar = el('i');
-  mini.append(bar); t.append(say, el('b', '', NAME[id]), mini); $('labels').append(t); t.hidden = true;
-  tags[id] = { t, say, bar };
+  say.dataset.name = NAME[id]; mini.append(bar); t.append(say, el('b', '', NAME[id]), mini); $('labels').append(t); t.hidden = true;
+  tags[id] = { t, say, bar, off: { x: 0, y: 0, live: false } };
 }
 const floats = [];
 function float(id, text, cls) {
@@ -98,7 +136,39 @@ const v = new THREE.Vector3();
 function project(node, p) {
   v.copy(p).project(camera);
   node.style.visibility = v.z > 1 ? 'hidden' : 'visible';
-  node.style.transform = `translate(${((v.x + 1) / 2) * innerWidth}px, ${((1 - v.y) / 2) * innerHeight}px)`;
+  node.style.transform = `translate(${((v.x + 1) / 2) * view.w}px, ${((1 - v.y) / 2) * view.h}px)`;
+}
+/** Keeps speech bubbles readable: side by side (stacked in the tall view) when fighters stand close, never under the header or cards. */
+function spreadSpeech() {
+  const left = !tall && innerWidth > 900 ? $('cards').getBoundingClientRect().right + 12 : 8, top = tall ? $('cards').offsetTop + $('cards').offsetHeight + 10 : $('top').getBoundingClientRect().bottom + 8;
+  const talk = [];
+  for (const id of IDS) {
+    const { t, say } = tags[id]; if (t.hidden || !say.classList.contains('on')) continue;
+    v.copy(heroes[id].top).project(camera);
+    const w = say.offsetWidth, h = say.offsetHeight, x = ((v.x + 1) / 2) * view.w, y = ((1 - v.y) / 2) * view.h - (t.offsetHeight - say.offsetTop);
+    talk.push({ id, w, h, x, y, nx: x, ny: Math.max(top, y) });
+  }
+  if (tall) {
+    talk.sort((a, b) => b.y - a.y);
+    let floor = Infinity;
+    for (const a of talk) { a.nx = Math.min(view.w - a.w / 2 - 12, Math.max(a.w / 2 + 12, a.x)); a.ny = floor = Math.min(a.ny, floor - a.h - 8); }
+    let roof = top; for (const a of talk.toReversed()) { a.ny = Math.max(a.ny, roof); roof = a.ny + a.h + 8; }
+  }
+  $('labels').classList.toggle('talking', talk.length > 0);
+  talk.sort((a, b) => a.x - b.x);
+  for (let pass = 0; pass < 60 && !tall; pass++) {
+    for (let i = 0; i < talk.length; i++) for (let j = i + 1; j < talk.length; j++) {
+      const a = talk[i], b = talk[j], gap = (a.w + b.w) / 2 + 10 - (b.nx - a.nx);
+      if (gap > 0 && a.ny < b.ny + b.h + 40 && b.ny < a.ny + a.h + 40) { a.nx -= gap / 2; b.nx += gap / 2; }
+    }
+    for (const a of talk) a.nx = Math.min(view.w - a.w / 2 - 8, Math.max(left + a.w / 2, a.nx));
+  }
+  for (const a of talk) {
+    const o = tags[a.id].off, first = !o.live; o.live = true;
+    o.x += (a.nx - a.x - o.x) * (first ? 1 : 0.4); o.y += (a.ny - a.y - o.y) * (first ? 1 : 0.4);
+    tags[a.id].say.style.translate = `${o.x}px ${o.y}px`;
+  }
+  for (const id of IDS) if (!talk.some((a) => a.id === id)) tags[id].off.live = false;
 }
 let bannerTimer;
 function banner(text, sub = '', s = 2.4) {
@@ -271,7 +341,7 @@ async function openMatch(e) {
   world.build(e.grid, e.state.tributes); snap(e.state, true); last = e.state; phase(e.state); setCam('Director');
   $('round').textContent = e.state.round ? `Round ${e.state.round}` : 'The tributes rise';
   for (const { id } of e.state.tributes) { heroes[id].face(12, 12); heroes[id].yaw = heroes[id].yawTo; }
-  const a = e.state.tributes[0]; cam.az = Math.atan2(wx(a.x), wx(a.y)) + 0.5; cam.dist = 58; cam.look.set(0, 0, 0);
+  const a = e.state.tributes[0]; cam.az = Math.atan2(wx(a.x), wx(a.y)) + 0.5; cam.dist = tall ? 78 : 58; cam.look.set(0, 0, 0);
   if (e.resume) return;
   await wait(1);
   for (const n of ['3', '2', '1']) { banner(n, '', 0.7); sound.tick(); await wait(1); }
@@ -353,6 +423,7 @@ function frame() {
     world.update(dt); IDS.forEach((id, i) => { heroes[id].update(dt); shared.heroes.value[i].copy(heroes[id].alive && heroes[id].root.visible ? heroes[id].root.position : v.set(0, -99, 0)); });
     fx.update(dt, shared.time.value, shared.ring.value); updateCamera(dt); camera.updateMatrixWorld();
     for (const id of IDS) if (!tags[id].t.hidden) project(tags[id].t, heroes[id].top);
+    spreadSpeech();
     for (const f of floats) project(f.d, f.at);
     for (const [id, t0] of Object.entries(thinking)) if (cards[id]) cards[id].think.textContent = `Thinking ${Math.floor((performance.now() - t0) / 1000)}s`;
     composer.render(dt);
