@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI Hunger Games</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><circle cx='16' cy='16' r='12' fill='none' stroke='%23e8a33d' stroke-width='4'/></svg>">
+<link rel="stylesheet" href="style.css">
+
+</head>
+<body>
+<canvas id="view"></canvas>
+<div id="labels"></div>
+
+<header id="top" hidden>
+  <div id="round">Round 1</div>
+  <div id="phase"></div>
+</header>
+<nav id="tools" hidden>
+  <button id="cam">Camera: Director</button>
+  <button id="mute">Sound on</button>
+  <button id="stop">End match</button>
+</nav>
+<section id="cards" hidden></section>
+<ol id="feed" hidden></ol>
+<div id="banner"></div>
+
+<main id="title">
+  <div class="sheet">
+    <h1>AI Hunger Games</h1>
+    <p class="lead">Choose a fighter. Plan three moves per round. Outlast two scripted rivals.</p>
+    <div id="seats"></div>
+    <div class="row">
+      <button id="start" class="primary" disabled>Loading arena…</button>
+      <label>Arena seed <input id="seed" inputmode="numeric" maxlength="9" placeholder="random"></label>
+      <a href="https://github.com/Kaktus2017UA/ai-hunger-games">Source &amp; local AI setup ↗</a>
+    </div>
+    <div id="past">Watch recorded AI matches
+      <button disabled id="trio">▶ Claude vs Codex vs Qwen</button>
+      <button disabled id="duel">▶ Claude vs Codex</button>
+    </div>
+    <p id="note" role="status"></p>
+  </div>
+</main>
+<section id="plan" hidden>
+  <strong id="prompt"></strong>
+  <div id="moves"></div>
+  <button id="commit" class="primary">Play round</button>
+</section>
+<aside id="end" hidden>
+  <img id="endPic" alt="">
+  <div>
+    <h2 id="endName"></h2>
+    <p id="endLine"></p>
+    <table id="endTable"></table>
+    <button id="again" class="primary">New match</button>
+  </div>
+</aside>
+<script type="module"  >import('./arena.js').catch(() => {
+  document.getElementById('note').textContent = 'Could not load the arena. Check your connection and enable WebGL 2, then refresh.';
+});</script>
+</body>
+</html>
